@@ -7,6 +7,16 @@ coleccion_bots = ListaDoble()
 registro_errores = ListaSimpleLog() 
 bot_actual = None
 
+# Leer ruta desde config.ini
+RUTA_ARCHIVO = "datos.json" # Por defecto
+try:
+    with open("config.ini", "r") as f:
+        for linea in f:
+            if "RUTA_DATOS" in linea:
+                RUTA_ARCHIVO = linea.split("=")[1].strip().replace('"', '')
+except FileNotFoundError:
+    pass
+
 def limpiar_pantalla():
     os.system('cls' if os.name == 'nt' else 'clear')
 
@@ -30,7 +40,7 @@ def mostrar_menu_principal():
 
 def ejecutar():
     global bot_actual
-    cargar_datos(coleccion_bots)
+    cargar_datos(coleccion_bots, RUTA_ARCHIVO)
     
     # Seleccionar el primero por defecto si existe
     if coleccion_bots.cabeza:
@@ -44,7 +54,7 @@ def ejecutar():
         
         try:
             if comando == "/exit":
-                guardar_datos(coleccion_bots)
+                guardar_datos(coleccion_bots, RUTA_ARCHIVO)
                 print("Datos guardados. ¡Adiós!")
                 break
 
@@ -70,7 +80,18 @@ def ejecutar():
                 nuevo_bot = Chatbot(nuevo_id, nombre, modelo, api_key, instr)
                 coleccion_bots.insertar_final(nuevo_bot)
                 print(f"\n¡Bot '{nombre}' creado con éxito!")
-
+            elif comando == "/delete":
+                if not args:
+                    print("Error: Indica el ID. Ejemplo: /delete 1")
+                    continue
+                target_id = int(args)
+                if coleccion_bots.eliminar(target_id):
+                    print(f"Bot con ID {target_id} eliminado exitosamente.")
+                    # Si borramos el bot que estábamos usando, lo deseleccionamos
+                    if bot_actual and bot_actual.id == target_id:
+                        bot_actual = None 
+                else:
+                    print("Error: ID no encontrado.")
             elif comando == "/select":
                 if not args:
                     print("Error: Indica el ID. Ejemplo: /select 1")
