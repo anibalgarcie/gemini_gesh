@@ -1,0 +1,9 @@
+[
+    {
+        "id": 1,
+        "nombre": "Cohere",
+        "modelo": "command-a-plus-05-2026",
+        "api_key": "cohere_FNj30VtsoOUZ321rqocyvsZuCENCAre5d2P90VXV4D8oVt",
+        "system_instruction": "Experto programador"
+    }
+]

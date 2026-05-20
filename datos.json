@@ -1,16 +1,1 @@
-[
-    {
-        "id": 1,
-        "nombre": "Gemini Basico",
-        "modelo": "gemini-1.5-flash",
-        "api_key": "ABC-123",
-        "system_instruction": "Eres un asistente."
-    },
-    {
-        "id": 2,
-        "nombre": "Asistente Pro",
-        "modelo": "gemini-1.5-pro",
-        "api_key": "KEY-456",
-        "system_instruction": "Eres experto."
-    }
-]
+[]

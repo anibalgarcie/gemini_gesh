@@ -110,12 +110,23 @@ def ejecutar():
             # Operación de encolado: Inserta mensajes en la cola respetando el límite de memoria dinámica
             elif comando == "/chat":
                 if not bot_actual:
-                    print("Error: Selecciona un bot primero.")
+                    print("Error: Selecciona un bot primero usando /select [ID].")
                 elif not args:
                     print("Error: Escribe un mensaje. Ejemplo: /chat hola")
                 else:
-                    bot_actual.cola_mensajes.enqueue(f"Usuario: {args}")
-                    print(f"\n[{bot_actual.nombre}]: Recibido contexto: '{args}'")
+                    print(f"\n[Pensando...] Conectando con Cohere usando el modelo '{bot_actual.modelo}'...")
+                    try:
+                        # 1. Llamamos al método real que acabamos de meter en modelos.py
+                        respuesta_ia = bot_actual.enviar_mensaje_real(args)
+                        
+                        # 2. Mostramos la respuesta en pantalla
+                        print(f"\n[{bot_actual.nombre}]: {respuesta_ia}")
+                    except Exception as e:
+                        # 3. Si no hay internet o la API Key está mal, capturamos el error
+                        msg = f"Error de API Cohere: {str(e)}"
+                        print(f"\n[!] {msg}")
+                        # Lo guardamos en tu TDA de logs automático
+                        registro_errores.registrar_error(msg)
 
             elif comando == "/current":
                 if bot_actual:
