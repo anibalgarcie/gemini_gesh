@@ -15,10 +15,18 @@ class ListaErrores:
     """Lista Enlazada Simple para auditoría del sistema"""
     def __init__(self):
         self.cabeza = None
+        self.arbol_indice = None  # NUEVO: Puntero al B-Tree de Indexación
 
     def registrar_error(self, codigo, descripcion):
-        """Inserta un nuevo error al final para mantener el orden cronológico"""
+        """Inserta un nuevo error al final y lo indexa en el Árbol B"""
         nuevo_nodo = NodoError(codigo, descripcion)
+        
+        # NUEVO: Si el B-Tree está conectado, indexamos el error usando el timestamp
+        if self.arbol_indice:
+            mensaje_log = f"CÓDIGO: {codigo} | {descripcion}"
+            self.arbol_indice.insertar(nuevo_nodo.fecha_hora, mensaje_log)
+
+        # Lógica original de la lista
         if not self.cabeza:
             self.cabeza = nuevo_nodo
             return

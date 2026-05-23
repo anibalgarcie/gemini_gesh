@@ -1,5 +1,6 @@
 # modelos.py
 from estructuras import Pila, Cola
+from arboles import ArbolDecisiones
 import cohere
 import json
 import os
@@ -25,6 +26,10 @@ class Chatbot:
         # Punteros explícitos a estructuras hijas (Requisito de Módulo 1)
         self.pila_restauracion = Pila()
         self.cola_mensajes = Cola(max_size=10)
+        
+        # Módulo 3: Motor de decisiones
+        self.motor_decisiones = ArbolDecisiones()
+        self.motor_decisiones.construir_arbol_por_defecto()
 
     def guardar_snapshot(self):
         """Módulo 3: Captura el estado actual de los atributos mutables y los apila."""
@@ -54,21 +59,26 @@ class Chatbot:
         }
 
     def enviar_mensaje(self, mensaje_usuario):
-        """Módulo 2: Envía un mensaje a la API Chat V2 de Cohere manteniendo el contexto de la Cola."""
+        """Módulo 2 y 3: Envía un mensaje a la API Chat V2 de Cohere evaluando el Árbol Binario."""
         try:
             co = cohere.Client(self.api_key)
             
             # =========================================================================
+            # NUEVA LÓGICA MÓDULO 3: ÁRBOL BINARIO DE DECISIONES
+            # Disparamos el árbol para evaluar el contexto y obtener el modificador.
+            # =========================================================================
+            sufijo_dinamico = self.motor_decisiones.evaluar_contexto()
+            instruccion_final = self.system_instruction + sufijo_dinamico
+            
+            # =========================================================================
             # MIGRACIÓN EXIGIDA POR COHERE A CHAT API V2 
-            # Los modelos del 2026 exigen explícitamente el endpoint /v2/chat.
             # Los roles cambian a minúsculas ("system", "user", "assistant") 
-            # y se unifican dentro del parámetro estructurado 'messages'.
             # =========================================================================
             messages_cohere = []
             
-            # 1. Incluir instrucción del sistema como primer mensaje si está definida
-            if self.system_instruction:
-                messages_cohere.append({"role": "system", "content": self.system_instruction})
+            # 1. Incluir instrucción del sistema (AHORA CON EL SUFIJO DINÁMICO)
+            if instruccion_final:
+                messages_cohere.append({"role": "system", "content": instruccion_final})
             
             # 2. Reconstruir el historial cronológico desde el TDA Cola
             actual = self.cola_mensajes.frente
@@ -118,17 +128,24 @@ class Chatbot:
                 monitor_sistema.registrar_error("API_CONNECTION_FAILURE", error_descripcion)
             raise Exception(error_descripcion)
 
-    # Aliases de compatibilidad requeridos por main.py
+    # =========================================================================
+    # ALIASES DE COMPATIBILIDAD (¡Aquí estaba el problema!)
+    # Estas dos líneas conectan los nombres viejos de main.py con los nuevos.
+    # =========================================================================
     enviar_mensaje_real = enviar_mensaje
     guardar_estado_pila = guardar_snapshot
 
 
+# =========================================================================
 # Funciones globales de persistencia (Fuera de la clase)
+# =========================================================================
 
 def guardar_datos(lista_doble, nombre_archivo="datos.json"):
+    """Serializa la Lista Doblemente Enlazada completa recorriéndola secuencialmente."""
     datos = []
     actual = lista_doble.cabeza
     while actual:
+        # Llama al método to_dict() del chatbot, el cual ya extrae la Pila y la Cola
         datos.append(actual.dato.to_dict())
         actual = actual.siguiente
     
@@ -136,13 +153,15 @@ def guardar_datos(lista_doble, nombre_archivo="datos.json"):
         json.dump(datos, f, indent=4, ensure_ascii=False)
 
 def cargar_datos(lista_doble, nombre_archivo="datos.json"):
+    """Lee el JSON y reconstruye la Lista Doble, las Colas y las Pilas internas."""
     if not os.path.exists(nombre_archivo) or os.path.getsize(nombre_archivo) == 0:
+        # Si el archivo no existe, crea un bot por defecto para no iniciar vacío
         bot_defecto = Chatbot(
             id_bot=1,
-            nombre="Cohere Inicial",
+            nombre="Cohere",
             modelo="command-a-plus-05-2026",
             api_key="TU_API_KEY_AQUI",
-            system_instruction="Eres un asistente experto en ingenieria de software.",
+            system_instruction="Programador conciso",
             temperatura=0.7
         )
         lista_doble.insertar_final(bot_defecto)
@@ -157,16 +176,20 @@ def cargar_datos(lista_doble, nombre_archivo="datos.json"):
                     d['system_instruction'], d.get('temperatura', 0.7)
                 )
                 
+                # 1. Reconstruir TDA Cola (Historial de conversación)
                 historial = d.get('cola_mensajes', d.get('historial_cola', []))
                 for msg in historial:
                     nuevo_bot.cola_mensajes.enqueue(msg)
 
+                # 2. Reconstruir TDA Pila (Snapshots de restauración / comando undo)
                 estados = d.get('pila_restauracion', d.get('estados_pila', []))
+                # Se insertan en orden inverso para que el tope de la pila quede idéntico
                 for est in reversed(estados):
-                    if hasattr(nuevo_bot.pila_restauracion, 'push'):
-                        nuevo_bot.pila_restauracion.push(est)
+                    nuevo_bot.pila_restauracion.push(est)
 
+                # 3. Insertar en la Lista Doblemente Enlazada principal
                 lista_doble.insertar_final(nuevo_bot)
+                
         except Exception as e:
             if monitor_sistema:
-                monitor_sistema.registrar_error("JSON_LOAD_FAILURE", f"Error al cargar JSON: {str(e)}")
+                monitor_sistema.registrar_error("JSON_LOAD_FAILURE", f"Error crítico al deserializar JSON: {str(e)}")
