@@ -57,9 +57,9 @@ def mostrar_interfaz_ascii():
     print("   exit                  -> Cierra el sistema")
     print("═" * 68)
     if bot_actual:
-        print(f" 🤖 BOT ACTIVO: [{bot_actual.id}] {bot_actual.nombre} | Modelo: {bot_actual.modelo}")
+        print(f"BOT ACTIVO: [{bot_actual.id}] {bot_actual.nombre} | Modelo: {bot_actual.modelo}")
     else:
-        print(" ❌ NINGÚN BOT SELECCIONADO (Usa 'select <id>' antes de chatear)")
+        print("NINGÚN BOT SELECCIONADO (Usa 'select <id>' antes de chatear)")
     print("═" * 68)
 
 def ejecutar():
@@ -342,7 +342,7 @@ def ejecutar():
             # 10. COMANDO: EXIT (MÓDULO 4 GUARDADO)
             elif comando == "exit":
                 print("\n" + "="*60)
-                print("💾 PERSISTENCIA - GUARDANDO CONFIGURACIÓN GLOBAL")
+                print("PERSISTENCIA - GUARDANDO CONFIGURACIÓN GLOBAL")
                 print("="*60)
                 try:
                     # Forzar el guardado de toda la Lista Doble en el JSON configurado
