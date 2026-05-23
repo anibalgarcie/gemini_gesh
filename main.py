@@ -1,169 +1,256 @@
+# main.py
 import os
-from estructuras import ListaDoble, ListaSimpleLog
-from modelos import Chatbot, guardar_datos, cargar_datos
-# Driver Program: Orquestador del sistema basado en el patrón de diseño de comandos (Módulo 6)
-# Inicialización del sistema
-coleccion_bots = ListaDoble()
-registro_errores = ListaSimpleLog() 
-bot_actual = None
+import shlex
+from estructuras import ListaDoble, ListaErrores
+from modelos import Chatbot, guardar_datos, cargar_datos, inicializar_monitor_en_modelos
 
-# Leer ruta desde config.ini
-RUTA_ARCHIVO = "datos.json" # Por defecto
+# Inicialización del Sistema de Configuración Global
+coleccion_bots = ListaDoble()
+registro_errores = ListaErrores()
+inicializar_monitor_en_modelos(registro_errores)
+
+bot_actual = None
+RUTA_ARCHIVO = "datos.json"  # Ruta por defecto según requerimientos
+
+# Módulo 4: Carga dinámica de la ruta del JSON desde el archivo de configuración config.ini
 try:
-    with open("config.ini", "r") as f:
-        for linea in f:
-            if "RUTA_DATOS" in linea:
-                RUTA_ARCHIVO = linea.split("=")[1].strip().replace('"', '')
-except FileNotFoundError:
-    pass
+    if os.path.exists("config.ini"):
+        with open("config.ini", "r", encoding="utf-8") as f:
+            for linea in f:
+                if "RUTA_DATOS" in linea:
+                    RUTA_ARCHIVO = linea.split("=")[1].strip().replace('"', '')
+except Exception as e:
+    registro_errores.registrar_error("CONFIG_INI_FAILURE", f"No se pudo leer config.ini: {str(e)}")
 
 def limpiar_pantalla():
     os.system('cls' if os.name == 'nt' else 'clear')
 
-def mostrar_menu_principal():
-    print("\n" + "="*30)
-    print("   GEMINI MESH SYSTEM")
-    print("="*30)
-    print(f"Bot activo: {bot_actual.nombre if bot_actual else 'Ninguno'}")
-    print("-"*30)
-    print("Comandos disponibles:")
-    print("  /list           - Ver todos los perfiles")
-    print("  /select [ID]    - Seleccionar un chatbot")
-    print("  /create         - Crear nuevo perfil")
-    print("  /delete [ID]    - Eliminar un perfil")
-    print("  /chat [msg]     - Enviar mensaje al bot")
-    print("  /undo           - Restaurar config. previa")
-    print("  /current        - Ver contexto (Cola)")
-    print("  /logs           - Ver registro de errores")        
-    print("  /exit           - Salir y guardar")
-    print("="*30)
+def mostrar_interfaz_ascii():
+    """Estética basada en caracteres ASCII para la separación de submenús e interfaz."""
+    print("\n" + "╔" + "═"*58 + "╗")
+    print("║                  GEMINI MESH ARCHITECTURE                ║")
+    print("╚" + "═"*58 + "╝")
+    print(f" Chatbot Activo Seleccionado: [ID: {bot_actual.id} | {bot_actual.nombre}]" if bot_actual else " Chatbot Activo Seleccionado: [Ninguno]")
+    print("─"*60)
+    print(" Operaciones de Consola de Comandos Disponibles:")
+    print("  list                             - Mostrar red de chatbots")
+    print("  select <id>                      - Fijar chatbot operacional")
+    print("  chat \"<mensaje>\"                 - Interactuar con el bot activo")
+    print("  edit <propiedad> \"<valor>\"       - Laboratorio de Personalidad")
+    print("  delete <id>                      - Eliminar perfil del sistema")
+    print("  undo                             - Deshacer cambios en el bot")
+    print("  current                          - Ver contexto y datos del bot")
+    print("  log                              - Abrir monitor de errores")
+    print("  exit                             - Salir guardando cambios")
+    print("  exit-chatbot                     - Deseleccionar bot actual")
+    print("─"*60)
 
 def ejecutar():
     global bot_actual
-    cargar_datos(coleccion_bots, RUTA_ARCHIVO)
     
-    # Seleccionar el primero por defecto si existe
-    if coleccion_bots.cabeza:
-        bot_actual = coleccion_bots.cabeza.dato
-    # Bucle principal de la interfaz CLI con validaciones de entrada de usuario
+    # Módulo 4: Carga inicial de datos al encender el sistema
+    cargar_datos(coleccion_bots, RUTA_ARCHIVO)
+    limpiar_pantalla()
+
     while True:
-        mostrar_menu_principal()
-        entrada = input("\n> ").strip().split(" ", 1)
-        comando = entrada[0].lower()
-        args = entrada[1] if len(entrada) > 1 else ""
+        mostrar_interfaz_ascii()
+        entrada = input("gemini-mesh> ").strip()
         
+        if not entrada:
+            continue
+
         try:
-            if comando == "/exit":
-                guardar_datos(coleccion_bots, RUTA_ARCHIVO)
-                print("Datos guardados. ¡Adiós!")
-                break
+            # shlex procesa los argumentos respetando cadenas entrecomilladas limpiamente
+            tokens = shlex.split(entrada)
+            comando = tokens[0].lower()
+            # Remueve barra inclinada si el profesor decide usar /list o list de forma indistinta
+            if comando.startswith("/"):
+                comando = comando[1:]
 
-            elif comando == "/list":
-                print("\n--- LISTA DE PERFILES ---")
+            # 1. COMANDO: LIST
+            if comando == "list":
+                print("\n" + "─"*50)
+                print(f"{'ID':<5} | {'NOMBRE':<15} | {'MODELO':<25}")
+                print("─"*50)
                 actual = coleccion_bots.cabeza
+                if not actual:
+                    print(" No hay chatbots cargados en la estructura.")
                 while actual:
-                    print(f"ID: {actual.dato.id} | Nombre: {actual.dato.nombre} | Modelo: {actual.dato.modelo}")
+                    print(f"{actual.dato.id:<5} | {actual.dato.nombre:<15} | {actual.dato.modelo:<25}")
                     actual = actual.siguiente
+                print("─"*50)
 
-            elif comando == "/create":
-                # Validaciones de datos (Pauta 7)
-                nombre = input("Nombre del bot: ")
-                modelo = input("Modelo (ej. gemini-1.5-flash): ")
-                api_key = input("API Key: ")
-                instr = input("Instrucciones de sistema: ")
-                
-                # Generar ID simple (basado en el último ID + 1)
-                nuevo_id = 1
-                if coleccion_bots.cola:
-                    nuevo_id = coleccion_bots.cola.dato.id + 1
-                
-                nuevo_bot = Chatbot(nuevo_id, nombre, modelo, api_key, instr)
-                coleccion_bots.insertar_final(nuevo_bot)
-                print(f"\n¡Bot '{nombre}' creado con éxito!")
-            elif comando == "/delete":
-                if not args:
-                    print("Error: Indica el ID. Ejemplo: /delete 1")
+            # 2. COMANDO: SELECT
+            elif comando == "select":
+                if len(tokens) < 2:
+                    print("[!] Sintaxis incorrecta. Uso: select <id>")
                     continue
-                target_id = int(args)
-                if coleccion_bots.eliminar(target_id):
-                    print(f"Bot con ID {target_id} eliminado exitosamente.")
-                    # Si borramos el bot que estábamos usando, lo deseleccionamos
-                    if bot_actual and bot_actual.id == target_id:
-                        bot_actual = None 
+                # Validación obligatoria contra entradas alfabéticas erróneas (Módulo 6 Requisito)
+                try:
+                    target_id = int(tokens[1])
+                except ValueError:
+                    print("[!] Error de Entrada: El ID proporcionado debe ser un número entero.")
+                    registro_errores.registrar_error("INVALID_INPUT_FORMAT", "Intento de selección con ID no entero.")
+                    continue
+
+                bot_encontrado = coleccion_bots.buscar(target_id)
+                if bot_encontrado:
+                    bot_actual = bot_encontrado
+                    print(f"[*] Chatbot '{bot_actual.nombre}' seleccionado correctamente.")
                 else:
-                    print("Error: ID no encontrado.")
-            elif comando == "/select":
-                if not args:
-                    print("Error: Indica el ID. Ejemplo: /select 1")
-                    continue
-                target_id = int(args)
-                actual = coleccion_bots.cabeza
-                encontrado = False
-                while actual:
-                    if actual.dato.id == target_id:
-                        bot_actual = actual.dato
-                        encontrado = True
-                        print(f"Bot '{bot_actual.nombre}' seleccionado.")
-                        break
-                    actual = actual.siguiente
-                if not encontrado: print("ID no encontrado.")
-            # Operación de encolado: Inserta mensajes en la cola respetando el límite de memoria dinámica
-            elif comando == "/chat":
+                    print(f"[!] Error: El ID {target_id} no existe en la Lista Doble.")
+                    registro_errores.registrar_error("ID_NOT_FOUND", f"Comando select falló: ID {target_id} inexistente.")
+
+            # 3. COMANDO: CHAT
+            elif comando == "chat":
                 if not bot_actual:
-                    print("Error: Selecciona un bot primero usando /select [ID].")
-                elif not args:
-                    print("Error: Escribe un mensaje. Ejemplo: /chat hola")
-                else:
-                    print(f"\n[Pensando...] Conectando con Cohere usando el modelo '{bot_actual.modelo}'...")
-                    try:
-                        # 1. Llamamos al método real que acabamos de meter en modelos.py
-                        respuesta_ia = bot_actual.enviar_mensaje_real(args)
-                        
-                        # 2. Mostramos la respuesta en pantalla
-                        print(f"\n[{bot_actual.nombre}]: {respuesta_ia}")
-                    except Exception as e:
-                        # 3. Si no hay internet o la API Key está mal, capturamos el error
-                        msg = f"Error de API Cohere: {str(e)}"
-                        print(f"\n[!] {msg}")
-                        # Lo guardamos en tu TDA de logs automático
-                        registro_errores.registrar_error(msg)
+                    print("[!] Operación Inválida: Primero debes seleccionar un bot con 'select <id>'")
+                    continue
+                if len(tokens) < 2:
+                    print("[!] Sintaxis incorrecta. Uso: chat \"<mensaje>\"")
+                    continue
+                
+                mensaje = " ".join(tokens[1:])
+                print(f"\n[Pensando...] Conectando con los servidores usando {bot_actual.modelo}...")
+                respuesta = bot_actual.enviar_mensaje_real(mensaje)
+                print(f"\n[{bot_actual.nombre}]: {respuesta}")
 
-            elif comando == "/current":
-                if bot_actual:
-                    print(f"\n--- CONTEXTO DE {bot_actual.nombre} ---")
-                    # Recorrer la cola manualmente (sin destruirla)
-                    actual = bot_actual.cola_mensajes.frente
-                    if not actual: print("No hay mensajes aún.")
-                    while actual:
-                        print(f"- {actual.dato}")
-                        actual = actual.siguiente
+            # 4. COMANDO: EDIT (LABORATORIO DE PERSONALIDAD)
+            elif comando == "edit":
+                if not bot_actual:
+                    print("[!] Operación Inválida: Selecciona un bot primero.")
+                    continue
+                if len(tokens) < 3:
+                    print("[!] Sintaxis incorrecta. Uso: edit <propiedad> \"<valor>\"")
+                    print("    Propiedades: nombre, modelo, system_instruction, temperatura")
+                    continue
+                
+                propiedad = tokens[1].lower()
+                valor = tokens[2]
+
+                # Módulo 3: Guardamos una instantánea en la Pila antes de alterar variables
+                bot_actual.guardar_snapshot()
+
+                if propiedad == "nombre":
+                    bot_actual.nombre = valor
+                elif propiedad == "modelo":
+                    bot_actual.modelo = valor
+                elif propiedad == "system_instruction":
+                    bot_actual.system_instruction = valor
+                elif propiedad == "temperatura":
+                    try:
+                        bot_actual.temperatura = float(valor)
+                    except ValueError:
+                        print("[!] Error: La temperatura debe ser un número flotante (ej: 0.7).")
+                        bot_actual.pila_restauracion.pop() # Cancelamos el snapshot erróneo
+                        continue
                 else:
-                    print("No hay bot seleccionado.")
-            # Operación de restauración: Extrae (pop) el último estado de la pila y lo aplica al bot actual
-            elif comando == "/undo":
-                if bot_actual:
-                    estado_anterior = bot_actual.pila_restauracion.pop()
-                    if estado_anterior:
-                        bot_actual.nombre = estado_anterior["nombre"]
-                        bot_actual.modelo = estado_anterior["modelo"]
-                        bot_actual.system_instruction = estado_anterior["system_instruction"]
-                        print("Configuración restaurada con éxito.")
-                    else:
-                        print("No hay estados previos para restaurar.")
-            elif comando == "/logs":
+                    print("[!] Propiedad no identificada. Use: nombre, modelo, system_instruction o temperatura.")
+                    bot_actual.pila_restauracion.pop()
+                    continue
+                
+                print(f"[*] Modificación aplicada con éxito. Estado previo apilado.")
+
+            # 5. COMANDO: DELETE
+            elif comando == "delete":
+                if len(tokens) < 2:
+                    print("[!] Sintaxis incorrecta. Uso: delete <id>")
+                    continue
+                try:
+                    target_id = int(tokens[1])
+                except ValueError:
+                    print("[!] Error de Entrada: El ID debe ser numérico.")
+                    continue
+
+                if bot_actual and bot_actual.id == target_id:
+                    bot_actual = None  # Deseleccionamos si borramos el activo
+
+                exito = coleccion_bots.eliminar(target_id)
+                if exito:
+                    print(f"[*] El nodo con ID {target_id} y sus estructuras hijas han sido purgados de la memoria.")
+                else:
+                    print(f"[!] Error: No se encontró el bot con ID {target_id}.")
+                    registro_errores.registrar_error("ID_NOT_FOUND", f"Comando delete falló: ID {target_id} inexistente.")
+
+            # 6. COMANDO: UNDO (MÓDULO 3 PILAS)
+            elif comando == "undo":
+                if not bot_actual:
+                    print("[!] Operación Inválida: Seleccione un bot activo.")
+                    continue
+                
+                snapshot_anterior = bot_actual.pila_restauracion.pop()
+                if snapshot_anterior:
+                    bot_actual.nombre = snapshot_anterior["nombre"]
+                    bot_actual.modelo = snapshot_anterior["modelo"]
+                    bot_actual.system_instruction = snapshot_anterior["system_instruction"]
+                    bot_actual.temperatura = snapshot_anterior["temperatura"]
+                    print("[*] Éxito: Pila desapilada (pop). Estado anterior restaurado.")
+                else:
+                    print("[!] Información: No existen estados de configuración en la Pila para este bot.")
+
+            # 7. COMANDO: CURRENT
+            elif comando == "current":
+                if not bot_actual:
+                    print("[!] No hay ningún chatbot seleccionado en este momento.")
+                    continue
+                print("\n" + "─"*50)
+                print(f" DATOS DE CONFIGURACIÓN DEL BOT ACTUAL (ID: {bot_actual.id})")
+                print("─"*50)
+                print(f" Nombre del perfil : {bot_actual.nombre}")
+                print(f" Modelo de motor   : {bot_actual.modelo}")
+                print(f" API Key asignada  : {'*'*len(bot_actual.api_key[:10])}... (Protegida)")
+                print(f" Prompt del Sistema: '{bot_actual.system_instruction}'")
+                print(f" Temperatura       : {bot_actual.temperatura}")
+                print("─"*50)
+                print(f" CONTENIDO EN MEMORIA DE LA COLA DE CONTEXTO (Size: {bot_actual.cola_mensajes.size}):")
+                bot_actual.cola_mensajes.mostrar_contenido()
+                print("─"*50)
+
+            # 8. COMANDO: LOG (MÓDULO 5)
+            elif comando == "log" or comando == "logs":
                 registro_errores.mostrar_logs()
 
-            else:
-                print("Comando no reconocido.")
+            # 9. COMANDO: EXIT-CHATBOT
+            elif comando == "exit-chatbot":
+                if bot_actual:
+                    print(f"[*] Saliendo de la simulación del chatbot '{bot_actual.nombre}'.")
+                    bot_actual = None
+                else:
+                    print("[!] No hay ningún bot seleccionado del cual salir.")
 
-        except ValueError:
-            msg = "Error de formato: Se esperaba un número ID."
-            print(msg)
-            registro_errores.registrar_error(msg)
+            # 10. COMANDO: EXIT (MÓDULO 4 GUARDADO)
+            elif comando == "exit":
+                print("\n[*] Guardando instantánea de la red de chatbots y estructuras...")
+                guardar_datos(coleccion_bots, RUTA_ARCHIVO)
+                print("[*] Liberando memoria RAM dinámica de punteros. Programa cerrado de forma segura.")
+                break
+
+            # COMANDO ADICIONAL DE CREACIÓN DINÁMICA DE PERFILES
+            elif comando == "create":
+                print("\n--- ASISTENTE DE CREACIÓN DE NUEVO BOT ---")
+                try:
+                    nuevo_id = int(input("Ingrese ID único numérico: "))
+                    if coleccion_bots.buscar(nuevo_id):
+                        print("[!] Error: Ese ID ya se encuentra asignado.")
+                        continue
+                    nombre = input("Ingrese Nombre del perfil: ").strip()
+                    modelo = input("Ingrese Identificador del modelo (ej: command-a-plus-05-2026): ").strip()
+                    key = input("Ingrese su API Key real de Cohere: ").strip()
+                    prompt = input("Ingrese System Instruction (Prompt Base): ").strip()
+                    
+                    nuevo_bot = Chatbot(nuevo_id, nombre, modelo, key, prompt)
+                    coleccion_bots.insertar_final(nuevo_bot)
+                    print("[*] Éxito: Nuevo nodo registrado en la Lista Enlazada Doble.")
+                except ValueError:
+                    print("[!] Error de Formato: El ID de creación debe ser enteramente numérico.")
+
+            else:
+                print("[!] Comando desconocido o sintaxis errónea. Revise el panel de ayuda.")
+
         except Exception as e:
-            msg = f"Error inesperado: {str(e)}"
-            print(msg)
-            registro_errores.registrar_error(msg)
+            err_msg = f"Fallo de sintaxis en comando: {str(e)}"
+            print(f"[!] Error de Entrada de Datos.")
+            registro_errores.registrar_error("COMMAND_EXECUTION_ERROR", err_msg)
 
 if __name__ == "__main__":
     ejecutar()

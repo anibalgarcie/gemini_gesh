@@ -1,0 +1,28 @@
+[
+    {
+        "id": 1,
+        "nombre": "Cohere",
+        "modelo": "command-a-plus-05-2026",
+        "api_key": "cohere_FNj30VtsoOUZ321rqocyvsZuCENCAre5d2P90VXV4D8oVt",
+        "system_instruction": "Programador conciso",
+        "temperatura": 0.4,
+        "cola_mensajes": [
+            "Usuario: hola",
+            "Bot: ¡Hola! ¿En qué puedo ayudarte hoy?",
+            "Usuario: hola",
+            "Bot: ¡Hola! ¿Hay algo en lo que pueda ayudarte?",
+            "Usuario: hola",
+            "Bot: ¡Hola! ¿Hay algo en lo que pueda ayudarte?"
+        ],
+        "historial_cola": [
+            "Usuario: hola",
+            "Bot: ¡Hola! ¿En qué puedo ayudarte hoy?",
+            "Usuario: hola",
+            "Bot: ¡Hola! ¿Hay algo en lo que pueda ayudarte?",
+            "Usuario: hola",
+            "Bot: ¡Hola! ¿Hay algo en lo que pueda ayudarte?"
+        ],
+        "pila_restauracion": [],
+        "estados_pila": []
+    }
+]
